@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AeroPulse — Structural Inspection Report & Auto-Scroll Dashboard</title>
+<style>
+:root {
+  --bg: #0a0a1a;
+  --card: #14143a;
+  --accent: #00d4aa;
+  --accent2: #ff6b6b;
+  --warn: #ffa726;
+  --muted: #6b6b80;
+  --border: #2a2a4a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: #e0e0e0;
+  overflow-x: hidden;
+}
+.stars { position: fixed; inset: 0; z-index: 0; }
+.star { position: absolute; background: #fff; border-radius: 50%; animation: twinkle 3s infinite; }
+@keyframes twinkle { 0%,100%{opacity:.2} 50%{opacity:1} }
+
+.hero {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 40px 20px;
+}
+.hero h1 {
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  background: linear-gradient(135deg, var(--accent), #00ffcc, #60a5fa);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: 4px; text-transform: uppercase; margin-bottom: 16px;
+  animation: glow 2s ease-in-out infinite alternate;
+}
+@keyframes glow { from { filter: drop-shadow(0 0 20px rgba(0,212,170,.3)); } to { filter: drop-shadow(0 0 40px rgba(0,212,170,.6)); } }
+.hero p { color: var(--muted); font-size: 1.2rem; max-width: 600px; }
+.hero .badge {
+  margin-top: 24px; padding: 10px 24px; border: 2px solid var(--accent);
+  border-radius: 30px; color: var(--accent); font-weight: 600; letter-spacing: 2px;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(0,212,170,.4)} 50%{box-shadow:0 0 0 15px rgba(0,212,170,0)} }
+
+.scroll-indicator {
+  position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+  color: var(--muted); font-size: .8rem; animation: bounce 2s infinite;
+}
+@keyframes bounce { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(10px)} }
+
+.container { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+.section {
+  padding: 80px 0; border-bottom: 1px solid var(--border);
+  opacity: 0; transform: translateY(40px);
+  transition: opacity .8s ease, transform .8s ease;
+}
+.section.visible { opacity: 1; transform: translateY(0); }
+.section h2 {
+  font-size: 2rem; color: var(--accent); margin-bottom: 24px;
+  display: flex; align-items: center; gap: 12px;
+}
+.section h2::before { content: ''; width: 4px; height: 32px; background: var(--accent); border-radius: 2px; }
+
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 28px; margin: 20px 0; transition: transform .3s, box-shadow .3s;
+}
+.card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,212,170,.15); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+
+.stat { text-align: center; }
+.stat .num { font-size: 3rem; font-weight: 800; background: linear-gradient(135deg, var(--accent), #00ffcc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.stat .label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: 1px; }
+
+.material-card { position: relative; overflow: hidden; }
+.material-card .bar { height: 8px; background: #2a2a4a; border-radius: 4px; margin-top: 12px; overflow: hidden; }
+.material-card .fill { height: 100%; border-radius: 4px; transition: width 1.5s ease; }
+
+.wave-canvas { width: 100%; height: 120px; background: #0a0a15; border-radius: 8px; margin: 16px 0; }
+
+.physics-box {
+  background: linear-gradient(135deg, #1a1a3a, #0d0d2a);
+  border-left: 4px solid var(--accent2); padding: 20px; margin: 16px 0;
+  font-family: 'Courier New', monospace; font-size: .9rem; color: #a8dba8;
+}
+
+.timeline { position: relative; padding-left: 40px; }
+.timeline::before { content: ''; position: absolute; left: 15px; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.timeline-item { position: relative; margin-bottom: 30px; }
+.timeline-item::before { content: ''; position: absolute; left: -30px; top: 6px; width: 12px; height: 12px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 10px var(--accent); }
+.timeline-item h4 { color: var(--accent); margin-bottom: 6px; }
+.timeline-item p { color: #b0b0c0; font-size: .9rem; }
+
+.quality-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.quality-item { background: var(--card); border-radius: 12px; padding: 20px; text-align: center; border: 1px solid var(--border); }
+.quality-item .icon { font-size: 2.5rem; margin-bottom: 8px; }
+.quality-item .score { font-size: 1.5rem; font-weight: 700; }
+.quality-item.good .score { color: var(--accent); }
+.quality-item.warn .score { color: var(--warn); }
+.quality-item.bad .score { color: var(--accent2); }
+
+.auto-scroll-badge {
+  position: fixed; bottom: 20px; right: 20px; z-index: 100;
+  background: var(--accent); color: #0a0a2e; padding: 10px 18px;
+  border-radius: 30px; font-weight: 700; font-size: .8rem;
+  box-shadow: 0 4px 20px rgba(0,212,170,.4);
+  animation: pulse 2s infinite; cursor: pointer;
+}
+
+.back-btn {
+  position: fixed; top: 20px; left: 20px; z-index: 100;
+  background: var(--card); color: var(--accent); border: 1px solid var(--accent);
+  padding: 10px 20px; border-radius: 30px; text-decoration: none; font-weight: 600;
+  transition: all .3s;
+}
+.back-btn:hover { background: var(--accent); color: #0a0a2e; }
+
+footer { text-align: center; padding: 60px 20px; color: var(--muted); font-size: .8rem; border-top: 1px solid var(--border); }
+
+@media (max-width: 600px) {
+  .hero h1 { font-size: 2rem; }
+  .section h2 { font-size: 1.4rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+<a href="dashboard.html" class="back-btn">← Back to Dashboard</a>
+<div class="auto-scroll-badge" id="scrollBadge">AUTO-SCROLL ON</div>
+
+<!-- HERO -->
+<section class="hero">
+  <h1>AeroPulse</h1>
+  <p>Autonomous Structural Inspection Report & Auto-Scroll Exhibition Dashboard</p>
+  <div class="badge">INSPECTION COMPLETE • 14 SCANS • 6 MATERIALS DETECTED</div>
+  <div class="scroll-indicator">↓ Scroll to explore ↓</div>
+</section>
+
+<div class="container">
+
+<!-- STATS -->
+<section class="section" id="stats">
+  <h2>Mission Summary</h2>
+  <div class="grid">
+    <div class="card stat"><div class="num" id="s1">0</div><div class="label">Total Scans</div></div>
+    <div class="card stat"><div class="num" id="s2">0</div><div class="label">Materials Identified</div></div>
+    <div class="card stat"><div class="num" id="s3">0</div><div class="label">Flight Time (min)</div></div>
+    <div class="card stat"><div class="num" id="s4">0</div><div class="label">Structural Defects</div></div>
+  </div>
+</section>
+
+<!-- MATERIALS -->
+<section class="section" id="materials">
+  <h2>Material Detection Results</h2>
+  <div class="grid">
+    <div class="card material-card">
+      <h3>🧱 Clay Brick</h3>
+      <p style="color:var(--muted);font-size:.85rem;">Load-bearing wall — Living Room East</p>
+      <div class="bar"><div class="fill" style="width:0%;background:#ff6b6b" data-w="78"></div></div>
+      <p style="margin-top:8px;font-size:.8rem;">Reflection: <strong style="color:#ff6b6b">High (78%)</strong> — Dense, solid brick</p>
+      <canvas class="wave-canvas" data-mat="brick"></canvas>
+    </div>
+    <div class="card material-card">
+      <h3>🪵 Plywood Panel</h3>
+      <p style="color:var(--muted);font-size:.85rem;">Partition wall — Bedroom 2</p>
+      <div class="bar"><div class="fill" style="width:0%;background:#a8793a" data-w="55"></div></div>
+      <p style="margin-top:8px;font-size:.8rem;">Reflection: <strong style="color:#a8793a">Medium (55%)</strong> — Layered wood fibers</p>
+      <canvas class="wave-canvas" data-mat="wood"></canvas>
+    </div>
+    <div class="card material-card">
+      <h3>📦 Cardboard Insulation</h3>
+      <p style="color:var(--muted);font-size:.85rem;">Ceiling cavity — Kitchen</p>
+      <div class="bar"><div class="fill" style="width:0%;background:#f59e0b" data-w="35"></div></div>
+      <p style="margin-top:8px;font-size:.8rem;">Reflection: <strong style="color:#f59e0b">Low (35%)</strong> — Soft, porous material</p>
+      <canvas class="wave-canvas" data-mat="cardboard"></canvas>
+    </div>
+    <div class="card material-card">
+      <h3>🪟 Glass Window</h3>
+      <p style="color:var(--muted);font-size:.85rem;">Balcony — South face</p>
+      <div class="bar"><div class="fill" style="width:0%;background:#67e8f9" data-w="85"></div></div>
+      <p style="margin-top:8px;font-size:.8rem;">Reflection: <strong style="color:#67e8f9">Sharp (85%)</strong> — Hard, smooth surface</p>
+      <canvas class="wave-canvas" data-mat="glass"></canvas>
+    </div>
+    <div class="card material-card">
+      <h3>🔩 Steel Beam</h3>
+      <p style="color:var(--muted);font-size:.85rem;">Structural support — Hallway</p>
+      <div class="bar"><div class="fill" style="width:0%;background:#94a3b8" data-w="95"></div></div>
+      <p style="margin-top:8px;font-size:.8rem;">Reflection: <strong style="color:#94a3b8">Very High (95%)</strong> — Dense metal, sharp echo</p>
+      <canvas class="wave-canvas" data-mat="metal"></canvas>
+    </div>
+    <div class="card material-card">
+      <h3>🧱 Concrete Slab</h3>
+      <p style="color:var(--muted);font-size:.85rem;">Floor — Ground level</p>
+      <div class="bar"><div class="fill" style="width:0%;background:#78716c" data-w="45"></div></div>
+      <p style="margin-top:8px;font-size:.8rem;">Reflection: <strong style="color:#78716c">Diffuse (45%)</strong> — Rough, porous surface</p>
+      <canvas class="wave-canvas" data-mat="concrete"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- PHYSICS -->
+<section class="section" id="physics">
+  <h2>Physics & Acoustic Theory</h2>
+  <div class="card">
+    <h3 style="color:var(--accent);margin-bottom:12px;">Acoustic Impedance & Reflection</h3>
+    <p style="color:#b0b0c0;line-height:1.7;">When the piezo buzzer emits a frequency sweep (200–2000 Hz), the sound wave travels through air and strikes a surface. The **acoustic impedance** (Z = ρ × v) determines how much energy reflects back. Dense materials like steel reflect ~95% of the wave, while porous materials absorb most of it.</p>
+    <div class="physics-box">
+      R = ((Z₂ - Z₁) / (Z₂ + Z₁))²  →  Reflection Coefficient
+      <br>Clay Brick: Z₂ ≈ 8.0×10⁶ → R ≈ 0.78 (78% reflected)
+      <br>Steel:    Z₂ ≈ 46×10⁶ → R ≈ 0.95 (95% reflected)
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--accent);margin-bottom:12px;">ToF Altitude Control (VL53L0X)</h3>
+    <p style="color:#b0b0c0;line-height:1.7;">The VL53L0X laser sensor measures infrared photon round-trip time to maintain precise 80cm hover and execute automated soft-landings.</p>
+    <div class="physics-box">
+      d = (c × t) / 2   →  Distance from round-trip time
+      <br>PID_alt = Kp×(target - actual) + Ki×∫error + Kd×(dError/dt)
+    </div>
+  </div>
+</section>
+
+<!-- QUALITY -->
+<section class="section" id="quality">
+  <h2>Structural Quality Assessment</h2>
+  <div class="quality-grid">
+    <div class="quality-item good"><div class="icon">🧱</div><div class="score">92%</div><div>Brick Wall Integrity</div></div>
+    <div class="quality-item good"><div class="icon">🪟</div><div class="score">98%</div><div>Glass Panel Condition</div></div>
+    <div class="quality-item warn"><div class="icon">🪵</div><div class="score">74%</div><div>Plywood Delamination Risk</div></div>
+    <div class="quality-item good"><div class="icon">🔩</div><div class="score">99%</div><div>Steel Beam Weld Quality</div></div>
+  </div>
+</section>
+
+<!-- TIMELINE -->
+<section class="section" id="timeline">
+  <h2>Inspection Timeline</h2>
+  <div class="timeline">
+    <div class="timeline-item"><h4>10:02 AM — Takeoff & Hover</h4><p>Drone lifted to 80cm, stabilized via PID + ToF hold.</p></div>
+    <div class="timeline-item"><h4>10:04 AM — Living Room Scan</h4><p>Acoustic scan of east brick wall. Reflection: 78% (dense clay brick).</p></div>
+    <div class="timeline-item"><h4>10:09 AM — Kitchen Ceiling Scan</h4><p>Cardboard insulation scanned. Reflection: 35% (low). Moisture detected.</p></div>
+    <div class="timeline-item"><h4>10:18 AM — Soft Landing</h4><p>ToF-guided landing executed. Touchdown at ≤5cm.</p></div>
+  </div>
+</section>
+
+</div>
+
+<footer>
+  <p>AeroPulse Structural Inspection Drone — Report Generated Automatically</p>
+  <p style="margin-top:8px;">Acoustic Resonance + ToF-Guided • Under ₹2,000 • ESP8266 + MPU-6050 + VL53L0X</p>
+</footer>
+
+<script>
+// Stars
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < 80; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  s.style.left = Math.random()*100 + '%';
+  s.style.top = Math.random()*100 + '%';
+  s.style.width = s.style.height = (Math.random()*2+1) + 'px';
+  s.style.animationDelay = Math.random()*3 + 's';
+  starsEl.appendChild(s);
+}
+
+// Waveforms
+const profiles = {
+  brick: {amp:.78,decay:.5,peaks:4,color:'#ff6b6b'},
+  wood: {amp:.55,decay:.75,peaks:3,color:'#a8793a'},
+  cardboard: {amp:.35,decay:.85,peaks:2,color:'#f59e0b'},
+  glass: {amp:.85,decay:.5,peaks:5,color:'#67e8f9'},
+  metal: {amp:.95,decay:.4,peaks:6,color:'#94a3b8'},
+  concrete: {amp:.45,decay:.9,peaks:2,color:'#78716c'}
+};
+function genWave(p){const data=new Uint8Array(256);for(let i=0;i<256;i++){let v=0;if(i>20&&i<35)v+=200*Math.exp(-Math.pow((i-28)/3,2));for(let pk=0;pk<p.peaks;pk++){const pos=60+pk*22;const amp=p.amp*(1-pk*.18)*255;const w=4+pk;if(i>=pos&&i<pos+18)v+=amp*Math.exp(-Math.pow((i-(pos+4))/w,2))*Math.pow(p.decay,pk);}v+=Math.random()*8;data[i]=Math.min(255,Math.max(0,v));}return data;}
+document.querySelectorAll('.wave-canvas').forEach(c=>{
+  const ctx=c.getContext('2d');const p=profiles[c.dataset.mat];
+  const data=genWave(p);
+  ctx.fillStyle='#0a0a15';ctx.fillRect(0,0,c.width,c.height);
+  ctx.strokeStyle=p.color;ctx.lineWidth=2;ctx.beginPath();
+  let x=0;ctx.moveTo(0,c.height/2);
+  for(let i=0;i<data.length;i++){const bh=(data[i]/255)*40;ctx.lineTo(x,c.height/2-bh);x+=c.width/data.length;}
+  ctx.stroke();
+});
+
+// Count-up animation
+function countUp(el,target,duration){let start=0;const step=target/(duration/16);const t=setInterval(()=>{start+=step;if(start>=target){start=target;clearInterval(t);}el.textContent=Math.floor(start);},16);}
+const observer=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.classList.add('visible');
+      if(e.target.id==='stats'){
+        countUp(document.getElementById('s1'),14,1200);
+        countUp(document.getElementById('s2'),6,1200);
+        countUp(document.getElementById('s3'),18,1200);
+        countUp(document.getElementById('s4'),3,1200);
+      }
+      if(e.target.id==='materials'){
+        document.querySelectorAll('.fill').forEach(f=>{f.style.width=f.dataset.w+'%';});
+      }
+    }
+  });
+},{threshold:0.2});
+document.querySelectorAll('.section').forEach(s=>observer.observe(s));
+
+// Auto-scroll
+let autoScroll=true;
+let scrollPos=0;
+const scrollSpeed=0.8;
+function autoScrollLoop(){
+  if(autoScroll){
+    scrollPos+=scrollSpeed;
+    if(scrollPos >= document.body.scrollHeight - window.innerHeight) scrollPos=0;
+    window.scrollTo(0,scrollPos);
+  }
+  requestAnimationFrame(autoScrollLoop);
+}
+setTimeout(()=>{ autoScrollLoop(); },3000);
+
+document.getElementById('scrollBadge').addEventListener('click',()=>{
+  autoScroll=!autoScroll;
+  document.getElementById('scrollBadge').textContent=autoScroll?'AUTO-SCROLL ON':'AUTO-SCROLL OFF';
+  document.getElementById('scrollBadge').style.background=autoScroll?'var(--accent)':'#6b6b80';
+});
+
+let lastScrollY=window.scrollY;
+window.addEventListener('scroll',()=>{
+  if(Math.abs(window.scrollY-lastScrollY)>5 && autoScroll){
+    autoScroll=false;
+    document.getElementById('scrollBadge').textContent='AUTO-SCROLL OFF';
+    document.getElementById('scrollBadge').style.background='#6b6b80';
+  }
+  lastScrollY=window.scrollY;
+});
+</script>
+</body>
+</html>
